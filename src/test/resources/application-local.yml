@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: AI_agent
+  ai:
+    dashscope:
+      api-key: sk-eee418905fce46038552a8ab46fabbf6
+      chat:
+        options:
+          model: qwen-plus
+    vectorstore:
+      pgvector:
+        index-type: HNSW
+        dimensions: 1536
+        distance-type: COSINE_DISTANCE
+        max-document-batch-size: 10000 # Optional: Maximum number of documents per batch
+  datasource:
+    url: jdbc:postgresql://pgm-2vc8u2k2ig0w9vaoso.rwlb.cn-chengdu.rds.aliyuncs.com:5432/AI_agent
+    username: LRD_user
+    password: 150541lRd@
+    driver-class-name: org.postgresql.Driver
