@@ -1,4 +1,4 @@
-package com.lrd.ai_love_agent.invoke;
+package com.lrd.ai_love_agent.demo.invoke;
 
 import jakarta.annotation.Resource;
 import org.springframework.ai.chat.messages.AssistantMessage;

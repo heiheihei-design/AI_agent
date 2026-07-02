@@ -1,4 +1,4 @@
-package com.lrd.ai_love_agent.invoke;
+package com.lrd.ai_love_agent.demo.invoke;
 
 import cn.hutool.http.HttpRequest;
 import cn.hutool.json.JSONObject;

@@ -1,4 +1,4 @@
-package com.lrd.ai_love_agent.invoke;
+package com.lrd.ai_love_agent.demo.invoke;
 
 import dev.langchain4j.community.model.dashscope.QwenChatModel;
 import dev.langchain4j.model.chat.ChatLanguageModel;

@@ -18,3 +18,5 @@ spring:
     username: LRD_user
     password: 150541lRd@
     driver-class-name: org.postgresql.Driver
+search-api:
+  api-key: PYoHm6HNvhyqWYmqFpykzb5d
