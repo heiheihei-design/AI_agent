@@ -75,7 +75,20 @@ class LoveAPPTest {
 
     private void testMessage(String message) {
         String chatId = UUID.randomUUID().toString();
-        String answer = loveApp.dochatWithTools(message, chatId);
+        String answer = loveApp.doChatWithTools(message, chatId);
+        Assertions.assertNotNull(answer);
+    }
+
+    @Test
+    void dochatWithMCP() {
+        //测试高德地图MCP
+        String chatId = UUID.randomUUID().toString();
+//        String message = "我的另一半在西安市长安区西安邮电大学，帮我找到5公里内合适的约会地点";
+//        String answer = loveApp.dochatWithMCP(message, chatId);
+//        Assertions.assertNotNull(answer);
+        //测试图片搜索MCP
+        String message = "帮我搜索哄另一半开心的图片";
+        String answer = loveApp.doChatWithMcp(message, chatId);
         Assertions.assertNotNull(answer);
     }
 }

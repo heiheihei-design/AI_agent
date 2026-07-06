@@ -8,7 +8,6 @@ import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
 import org.springframework.ai.chat.client.advisor.api.StreamAdvisor;
 import org.springframework.ai.chat.client.advisor.api.StreamAdvisorChain;
 import reactor.core.publisher.Flux;
-
 @Slf4j
 public class MyLoggerAdvisor implements CallAdvisor, StreamAdvisor {
 
@@ -26,7 +25,6 @@ public class MyLoggerAdvisor implements CallAdvisor, StreamAdvisor {
         log.info("AI Request: {}", request.prompt());
         return request;
     }
-
 
     private void observeAfter(ChatClientResponse chatClientResponse) {
         log.info("AI Response: {}", chatClientResponse.chatResponse().getResult().getOutput().getText());

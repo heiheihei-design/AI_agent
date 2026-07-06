@@ -12,7 +12,15 @@ spring:
         index-type: HNSW
         dimensions: 1536
         distance-type: COSINE_DISTANCE
-        max-document-batch-size: 10000 # Optional: Maximum number of documents per batch
+        max-document-batch-size: 10000
+    mcp:
+      client:
+        sse:
+          connections:
+            server1:
+              url: http://localhost:8127
+#        stdio:
+#          servers-configuration: classpath:mcp-servers.json
   datasource:
     url: jdbc:postgresql://pgm-2vc8u2k2ig0w9vaoso.rwlb.cn-chengdu.rds.aliyuncs.com:5432/postgres
     username: LRD_user
