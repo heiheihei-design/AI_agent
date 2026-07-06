@@ -1,48 +1,53 @@
 <template>
-  <div class="love-master-container">
-    <div class="header">
-      <div class="back-button" @click="goBack">返回</div>
-      <h1 class="title">AI恋爱大师</h1>
-      <div class="chat-id">会话ID: {{ chatId }}</div>
+  <div class="love-master-page">
+    <div class="bg-effects">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="heart-float">💕</div>
     </div>
-    
-    <div class="content-wrapper">
-      <div class="chat-area">
-        <ChatRoom 
-          :messages="messages" 
-          :connection-status="connectionStatus"
-          ai-type="love"
-          @send-message="sendMessage"
-        />
+
+    <header class="header">
+      <button class="back-button" @click="goBack">
+        <span>←</span> 返回
+      </button>
+      <div class="header-center">
+        <h1 class="title">AI 恋爱大师</h1>
+        <span class="chat-id">{{ chatId }}</span>
       </div>
-    </div>
-    
-    <div class="footer-container">
-      <AppFooter />
-    </div>
+      <div class="status-pill" :class="connectionStatus">
+        <span class="status-dot"></span>
+        {{ statusLabel }}
+      </div>
+    </header>
+
+    <main class="chat-main">
+      <ChatRoom
+        :messages="messages"
+        :connection-status="connectionStatus"
+        :loading-phase="loadingPhase"
+        :progress="progress"
+        :loading-text="loadingText"
+        :quick-prompts="quickPrompts"
+        ai-type="love"
+        placeholder="倾诉你的恋爱烦恼，我来帮你分析..."
+        input-hint="Enter 发送 · 支持多轮对话记忆"
+        @send-message="sendMessage"
+      />
+    </main>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useHead } from '@vueuse/head'
 import ChatRoom from '../components/ChatRoom.vue'
-import AppFooter from '../components/AppFooter.vue'
 import { chatWithLoveApp } from '../api'
 
-// 设置页面标题和元数据
 useHead({
   title: 'AI恋爱大师 - 鱼皮AI超级智能体应用平台',
   meta: [
-    {
-      name: 'description',
-      content: 'AI恋爱大师是鱼皮AI超级智能体应用平台的专业情感顾问，帮你解答各种恋爱问题，提供情感建议'
-    },
-    {
-      name: 'keywords',
-      content: 'AI恋爱大师,情感顾问,恋爱咨询,AI聊天,情感问题,鱼皮,AI智能体'
-    }
+    { name: 'description', content: 'AI恋爱大师是专业情感顾问，帮你解答恋爱问题，提供情感建议' }
   ]
 })
 
@@ -50,195 +55,270 @@ const router = useRouter()
 const messages = ref([])
 const chatId = ref('')
 const connectionStatus = ref('disconnected')
+const loadingPhase = ref('idle')
+const progress = ref(0)
+const loadingText = ref('恋爱大师正在思考...')
 let eventSource = null
+let progressTimer = null
 
-// 生成随机会话ID
-const generateChatId = () => {
-  return 'love_' + Math.random().toString(36).substring(2, 10)
+const quickPrompts = [
+  '暗恋一个人不敢表白怎么办？',
+  '和男朋友经常吵架怎么改善？',
+  '异地恋怎么维持感情？',
+  '分手后走不出来怎么办？'
+]
+
+const statusLabel = computed(() => {
+  const map = {
+    disconnected: '在线',
+    connecting: '思考中',
+    connected: '回复中',
+    error: '异常'
+  }
+  return map[connectionStatus.value] || '在线'
+})
+
+const generateChatId = () => 'love_' + Math.random().toString(36).substring(2, 10)
+
+const addMessage = (content, isUser, type = '') => {
+  messages.value.push({ content, isUser, type, time: Date.now() })
 }
 
-// 添加消息到列表
-const addMessage = (content, isUser) => {
-  messages.value.push({
-    content,
-    isUser,
-    time: new Date().getTime()
-  })
+const startLoadingAnimation = () => {
+  progress.value = 10
+  progressTimer = setInterval(() => {
+    if (progress.value < 90) {
+      progress.value = Math.min(90, progress.value + Math.random() * 8)
+    }
+  }, 300)
 }
 
-// 发送消息
+const stopLoadingAnimation = () => {
+  clearInterval(progressTimer)
+  progress.value = 100
+  setTimeout(() => {
+    progress.value = 0
+    loadingPhase.value = 'idle'
+  }, 500)
+}
+
 const sendMessage = (message) => {
   addMessage(message, true)
-  
-  // 连接SSE
-  if (eventSource) {
-    eventSource.close()
-  }
-  
-  // 创建一个空的AI回复消息
+
+  if (eventSource) eventSource.close()
+
   const aiMessageIndex = messages.value.length
-  addMessage('', false)
-  
+  addMessage('', false, 'ai-streaming')
+
   connectionStatus.value = 'connecting'
-  eventSource = chatWithLoveApp(message, chatId.value)
-  
-  // 监听SSE消息
-  eventSource.onmessage = (event) => {
-    const data = event.data
-    if (data && data !== '[DONE]') {
-      // 更新最新的AI消息内容，而不是创建新消息
+  loadingPhase.value = 'thinking'
+  loadingText.value = '恋爱大师正在思考...'
+  startLoadingAnimation()
+
+  eventSource = chatWithLoveApp(message, chatId.value, {
+    onMessage: (data) => {
+      connectionStatus.value = 'connected'
+      loadingPhase.value = 'streaming'
+      loadingText.value = '正在回复...'
       if (aiMessageIndex < messages.value.length) {
         messages.value[aiMessageIndex].content += data
       }
-    }
-    
-    if (data === '[DONE]') {
+    },
+    onComplete: () => {
       connectionStatus.value = 'disconnected'
-      eventSource.close()
+      stopLoadingAnimation()
+      eventSource = null
+    },
+    onError: (error) => {
+      console.error('SSE Error:', error)
+      connectionStatus.value = 'error'
+      stopLoadingAnimation()
+      if (aiMessageIndex < messages.value.length && !messages.value[aiMessageIndex].content) {
+        messages.value[aiMessageIndex].content =
+          '连接失败，请确认后端服务已启动（端口 8123）后重试。'
+        messages.value[aiMessageIndex].type = 'ai-error'
+      }
+      eventSource = null
     }
-  }
-  
-  // 监听SSE错误
-  eventSource.onerror = (error) => {
-    console.error('SSE Error:', error)
-    connectionStatus.value = 'error'
-    eventSource.close()
-  }
+  })
 }
 
-// 返回主页
-const goBack = () => {
-  router.push('/')
-}
+const goBack = () => router.push('/')
 
-// 页面加载时添加欢迎消息
 onMounted(() => {
-  // 生成聊天ID
   chatId.value = generateChatId()
-  
-  // 添加欢迎消息
-  addMessage('欢迎来到AI恋爱大师，请告诉我你的恋爱问题，我会尽力给予帮助和建议。', false)
+  addMessage(
+    '欢迎来到 AI 恋爱大师 ❤️ 我是你的专属情感顾问，无论单身、恋爱还是已婚，都可以向我倾诉。试试下方快捷提问吧！',
+    false
+  )
 })
 
-// 组件销毁前关闭SSE连接
 onBeforeUnmount(() => {
-  if (eventSource) {
-    eventSource.close()
-  }
+  if (eventSource) eventSource.close()
+  clearInterval(progressTimer)
 })
 </script>
 
 <style scoped>
-.love-master-container {
+.love-master-page {
+  height: 100vh;
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
-  background-color: #fff9f9;
+  background: #1a0a12;
+  overflow: hidden;
+  position: relative;
+}
+
+.bg-effects {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.3;
+}
+
+.orb-1 {
+  width: 350px;
+  height: 350px;
+  background: #ff6b8b;
+  top: -80px;
+  left: -80px;
+  animation: drift 18s ease infinite;
+}
+
+.orb-2 {
+  width: 300px;
+  height: 300px;
+  background: #ff4081;
+  bottom: -60px;
+  right: -60px;
+  animation: drift 22s ease infinite reverse;
+}
+
+.heart-float {
+  position: absolute;
+  top: 20%;
+  right: 10%;
+  font-size: 40px;
+  opacity: 0.15;
+  animation: float 4s ease infinite;
 }
 
 .header {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  padding: 16px 24px;
-  background-color: #ff6b8b;
-  color: white;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  position: sticky;
-  top: 0;
+  padding: 14px 24px;
+  background: rgba(30, 10, 20, 0.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(255, 107, 139, 0.2);
+  position: relative;
   z-index: 10;
+  flex-shrink: 0;
 }
 
 .back-button {
-  font-size: 16px;
+  justify-self: start;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 107, 139, 0.25);
+  color: rgba(255, 255, 255, 0.8);
+  padding: 8px 16px;
+  border-radius: 20px;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  transition: opacity 0.2s;
+  font-size: 14px;
+  transition: all 0.25s;
 }
 
 .back-button:hover {
-  opacity: 0.8;
+  border-color: #ff6b8b;
+  color: #ff6b8b;
+  box-shadow: 0 0 15px rgba(255, 107, 139, 0.25);
 }
 
-.back-button:before {
-  content: '←';
-  margin-right: 8px;
-}
+.header-center { text-align: center; }
 
 .title {
   font-size: 20px;
-  font-weight: bold;
+  font-weight: 700;
   margin: 0;
+  color: white;
+  text-shadow: 0 0 20px rgba(255, 107, 139, 0.4);
 }
 
 .chat-id {
-  font-size: 14px;
-  opacity: 0.8;
+  font-size: 11px;
+  color: rgba(255, 107, 139, 0.6);
 }
 
-.content-wrapper {
+.status-pill {
+  justify-self: end;
   display: flex;
-  flex-direction: column;
-  flex: 1;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.6);
 }
 
-.chat-area {
+.status-pill.connecting,
+.status-pill.connected {
+  border-color: rgba(255, 107, 139, 0.4);
+  color: #ff6b8b;
+}
+
+.status-pill.error {
+  border-color: rgba(255, 80, 80, 0.4);
+  color: #ff6b6b;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.connecting .status-dot,
+.connected .status-dot {
+  animation: pulse 1.5s ease infinite;
+}
+
+.chat-main {
   flex: 1;
-  padding: 16px;
-  overflow: hidden;
+  min-height: 0;
+  padding: 16px 20px 20px;
   position: relative;
-  /* 设置最小高度确保内容显示正常 */
-  min-height: calc(100vh - 56px - 180px); /* 100vh减去头部高度和页脚高度 */
-  margin-bottom: 16px; /* 为页脚留出空间 */
+  z-index: 5;
 }
 
-.footer-container {
-  margin-top: auto;
+@keyframes drift {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(25px, 15px); }
 }
 
-/* 响应式样式 */
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-15px) rotate(10deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
 @media (max-width: 768px) {
-  .header {
-    padding: 12px 16px;
-  }
-  
-  .title {
-    font-size: 18px;
-  }
-  
-  .chat-id {
-    font-size: 12px;
-  }
-  
-  .chat-area {
-    padding: 12px;
-    min-height: calc(100vh - 48px - 160px); /* 调整计算值 */
-    margin-bottom: 12px;
-  }
+  .header { padding: 12px 16px; }
+  .status-pill, .chat-id { display: none; }
+  .title { font-size: 17px; }
+  .chat-main { padding: 12px; }
 }
-
-@media (max-width: 480px) {
-  .header {
-    padding: 10px 12px;
-  }
-  
-  .back-button {
-    font-size: 14px;
-  }
-  
-  .title {
-    font-size: 16px;
-  }
-  
-  .chat-id {
-    display: none;
-  }
-  
-  .chat-area {
-    padding: 8px;
-    min-height: calc(100vh - 42px - 150px); /* 再次调整计算值 */
-    margin-bottom: 8px;
-  }
-}
-</style> 
+</style>

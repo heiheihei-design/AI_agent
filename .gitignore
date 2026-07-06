@@ -6,6 +6,12 @@ target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+!**/src/main/resources/mcp-server.json
+!**/src/main/resources/application.yml
+!**/src/main/resources/application-local.yml
+!**/src/test/resources/mcp-server.json
+!**/src/test/resources/application.yml
+!**/src/test/resources/application-local.yml
 
 ### STS ###
 .apt_generated
